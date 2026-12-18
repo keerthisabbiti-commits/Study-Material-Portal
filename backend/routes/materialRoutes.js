@@ -9,15 +9,22 @@ const { protect, adminOnly } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Test material routes
+// Create uploads folder automatically
+const uploadDir = path.join(__dirname, "..", "uploads");
+
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// Test route
 router.get("/test", (req, res) => {
-    res.send("Material routes are working!");
+    res.json({ message: "Material routes are working!" });
 });
 
 // Configure file storage
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        cb(null, "uploads/");
+        cb(null, uploadDir);
     },
 
     filename: (req, file, cb) => {
@@ -54,7 +61,19 @@ router.post(
     "/upload",
     protect,
     adminOnly,
-    upload.single("file"),
+
+    // Handle upload errors with JSON
+    (req, res, next) => {
+        upload.single("file")(req, res, (err) => {
+            if (err) {
+                return res.status(400).json({
+                    message: err.message
+                });
+            }
+            next();
+        });
+    },
+
     async (req, res) => {
         try {
             const { title, subject, description } = req.body;
@@ -86,7 +105,7 @@ router.post(
     }
 );
 
-// Delete study material (Admin only)
+// Delete study material
 router.delete("/:id", protect, adminOnly, async (req, res) => {
     try {
         const material = await Material.findById(req.params.id);
@@ -97,15 +116,13 @@ router.delete("/:id", protect, adminOnly, async (req, res) => {
             });
         }
 
-        // Delete PDF file from uploads folder
         const filename = path.basename(material.fileUrl);
-        const filePath = path.join(__dirname, "..", "uploads", filename);
+        const filePath = path.join(uploadDir, filename);
 
         if (fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }
 
-        // Delete material record from MongoDB
         await Material.findByIdAndDelete(req.params.id);
 
         res.status(200).json({
