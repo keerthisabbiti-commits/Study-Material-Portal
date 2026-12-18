@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+
+node_modules/
+
+dist/
+build/
+
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+*.log
+.DS_Store
+Thumbs.db
